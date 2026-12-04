@@ -12,7 +12,8 @@ Environment=RAYBANCLAUDE_PORT=18790
 Environment=RAYBANCLAUDE_BRAIN=hermes
 Environment=RAYBANCLAUDE_NO_BROWSER=1
 Environment=HERMES_BIN=/usr/local/lib/hermes-agent/venv/bin/hermes
-Environment=HERMES_GLASSES_TOOLSETS=file,terminal,web,vision
+Environment=HERMES_GLASSES_TOOLSETS=terminal,web,vision
+Environment=HERMES_GLASSES_SKILLS=registro-operaciones-live
 Environment=HERMES_GLASSES_TIMEOUT_MS=120000
 Environment=NO_PROXY=127.0.0.1,localhost,100.64.0.0/10
 WorkingDirectory=/root/proyectos/rayban-hermes/channel

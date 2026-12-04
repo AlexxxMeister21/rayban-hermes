@@ -63,6 +63,18 @@ en un VPS sin escritorio se usan los tres datos a mano.
 2. Actions → **Build iOS app** (`ios-build.yml`) → artifact `RayBanClaude-ipa`.
 3. Instalar con **Sideloadly** + Apple ID normal (re-firmar cada 7 días; AltStore/SideStore también sirven).
 
+## Registro de operaciones en vivo (uso principal)
+
+Alex opera con las gafas puestas y dicta lo que hace; el agente escribe las filas.
+
+- Script determinista: `/root/trading/registro_vivo.py` (no calcula el LLM, calcula Python)
+- Datos: `/root/trading/eventos.csv` (event-sourcing) + `abiertas.json` + `notas-dia.md`
+- Skill que se precarga en cada sesión de gafas (`HERMES_GLASSES_SKILLS=registro-operaciones-live`):
+  `~/.hermes/skills/user/registro-operaciones-live/SKILL.md`
+- Flujos probados por el puente (voz simulada): abrir, cerrar parcial (informa R), mover stop a BE,
+  estado, estadísticas. 6,5-8,5 s por dictado.
+- Toolsets de las gafas: `terminal,web,vision` (**sin `file`**: el agente no debe editar archivos).
+
 ## Medido en el VPS (04-dic-2026)
 
 | Caso | Tiempo |
@@ -70,6 +82,7 @@ en un VPS sin escritorio se usan los tres datos a mano.
 | Pregunta de texto, respuesta corta | **~6 s** |
 | Seguimiento con `--resume` | ~6-7 s |
 | Pregunta con foto (visión) | **~18-24 s** |
+| Dictado de operación (abrir/cerrar/mover) | **~6,5-8,5 s** |
 
 Modelo actual: deepseek-v4-flash. Toolsets por defecto: `file,terminal,web,vision`
 (**`vision` es obligatorio**: el modelo es de texto y Hermes describe la foto con esa tool).
