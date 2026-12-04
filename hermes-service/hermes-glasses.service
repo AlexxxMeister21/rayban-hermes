@@ -1,0 +1,26 @@
+[Unit]
+Description=Hermes glasses bridge (Ray-Ban Meta -> Hermes agent)
+Documentation=file:/root/proyectos/rayban-hermes/HERMES-SETUP.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# HOME matters: state (token, memory copy, history, images) lives in $HOME/.claude/channels/raybanclaude
+Environment=HOME=/root
+Environment=RAYBANCLAUDE_PORT=18790
+Environment=RAYBANCLAUDE_BRAIN=hermes
+Environment=RAYBANCLAUDE_NO_BROWSER=1
+Environment=HERMES_BIN=/usr/local/lib/hermes-agent/venv/bin/hermes
+Environment=HERMES_GLASSES_TOOLSETS=file,terminal,web,vision
+Environment=HERMES_GLASSES_TIMEOUT_MS=120000
+Environment=NO_PROXY=127.0.0.1,localhost,100.64.0.0/10
+WorkingDirectory=/root/proyectos/rayban-hermes/channel
+ExecStart=/root/.bun/bin/bun /root/proyectos/rayban-hermes/channel/server.ts
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target

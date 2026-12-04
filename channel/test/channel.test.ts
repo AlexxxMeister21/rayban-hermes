@@ -40,7 +40,12 @@ interface RpcMessage {
 }
 
 const home = mkdtempSync(join(tmpdir(), 'raybanclaude-test-'))
-const testEnv = { ...process.env, HOME: home, USERPROFILE: home, RAYBANCLAUDE_PORT: String(TEST_PORT), RAYBANCLAUDE_NO_BROWSER: '1' }
+// Loopback must not go through the VPS residential proxy (x-webshare-error)
+;['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy'].forEach(k => { delete process.env[k] })
+process.env.NO_PROXY = '127.0.0.1,localhost'
+process.env.no_proxy = '127.0.0.1,localhost'
+// This suite tests the original Claude Code (MCP) path, which is now opt-in
+const testEnv = { ...process.env, HOME: home, USERPROFILE: home, RAYBANCLAUDE_PORT: String(TEST_PORT), RAYBANCLAUDE_NO_BROWSER: '1', RAYBANCLAUDE_BRAIN: 'mcp' }
 const BRIDGE_INIT_ID = 1
 const BRIDGE_CALL_ID = 2
 const received: RpcMessage[] = []

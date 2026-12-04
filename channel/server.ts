@@ -38,6 +38,9 @@ import {
 import type { Source } from './lib/validate.ts'
 import { buildPhoneAction, PHONE_ACTION_TOOL } from './lib/phone-actions.ts'
 import type { PhoneActionPayload } from './lib/phone-actions.ts'
+import { askHermes, echoBrain } from './lib/hermes.ts'
+import type { BrainAnswer } from './lib/hermes.ts'
+
 
 // ── Paths & platform ───────────────────────────────────────────────────────
 const INBOX_DIR = join(STATE_DIR, 'inbox')    // Images from the phone/glasses
@@ -118,6 +121,15 @@ const tts = {
   key: process.env.ELEVENLABS_API_KEY ?? '',
   voice: process.env.ELEVENLABS_VOICE_ID ?? C.ELEVENLABS_DEFAULT_VOICE,
 }
+
+/**
+ * Who answers the phone.
+ *   hermes (default) – the local Hermes CLI, with the owner's memory, skills and tools
+ *   echo             – offline test brain, no tokens spent
+ *   mcp              – original mode: Claude Code picks the messages up as a channel
+ */
+const BRAIN = (process.env.RAYBANCLAUDE_BRAIN ?? 'hermes').trim().toLowerCase()
+
 
 // ── Token ───────────────────────────────────────────────────────────────────
 interface TokenInfo { readonly token: string; readonly created: boolean }
@@ -477,15 +489,65 @@ function requireClients(): void {
   if (!clients.size) throw new Error('No app connected – the reply cannot be delivered. Please open the app.')
 }
 
+/** Sends spoken text to the app. Shared by the MCP `reply` tool and the Hermes brain. */
+async function sendReply(text: string, replyTo?: string): Promise<void> {
+  const clean = cleanText(text, C.MAX_REPLY_CHARS)
+  const audioUrl = await generateTTS(clean)
+  const audioB64 = audioUrl ? readFileSync(join(OUTBOX_DIR, audioUrl.slice(FILES_PREFIX.length))).toString('base64') : undefined
+  const sent = broadcast({
+    type: 'reply', id: nextId(), text: clean, audio_url: audioUrl, audio_b64: audioB64,
+    reply_to: isValidId(replyTo) ? replyTo : undefined,
+  })
+  logActivity({ direction: 'out', source: 'hermes', text: clean })
+  saveHistory('claude', clean)
+  log(`→ Reply to ${sent} app(s): ${preview(clean)}`)
+}
+
+/** Asks the app for a fresh photo (glasses capture or iPhone frame). */
+function askForPhoto(reason?: string): string {
+  requireClients()
+  const id = nextId()
+  pendingCaptures.set(id, Date.now())
+  broadcast({ type: 'capture_request', id, reason })
+  logActivity({ direction: 'out', source: 'hermes', text: `📸 Photo requested${reason ? `: ${reason}` : ''}` })
+  return id
+}
+
+/** One question from the phone → one answer spoken by the glasses. */
+async function respondWithBrain(msg: Inbound, content: string): Promise<void> {
+  try {
+    if (BRAIN === 'echo') {
+      const echoed = echoBrain({ text: msg.text || content, imagePath: msg.image?.path })
+      await sendReply(echoed.kind === 'reply' ? echoed.text : 'foto', msg.id)
+      return
+    }
+
+    const answer: BrainAnswer = await askHermes({
+      text: msg.text || fallbackContent(msg),
+      imagePath: msg.image?.path,
+      context: content !== (msg.text || '') ? content : undefined,
+    })
+
+    if (answer.kind === 'photo') {
+      askForPhoto(answer.reason)
+      return
+    }
+    await sendReply(answer.text || 'No obtuve respuesta.', msg.id)
+  } catch (e) {
+    log(`Brain error: ${errorText(e)}`)
+    await sendReply('Tuve un problema para responder. Intenta de nuevo.', msg.id).catch(() => undefined)
+  }
+}
+
 const TOOL_HANDLERS: Readonly<Record<string, (args: ToolArgs) => Promise<ToolResult>>> = {
   async reply(args) {
     const text = cleanText(args.text, C.MAX_REPLY_CHARS)
     if (!text) throw new Error('text must not be empty')
     requireClients()
-    const id = nextId()
     const files = stageAttachments(args.files)
-    const audioUrl = await generateTTS(text)
     const replyTo = isValidId(args.reply_to) ? args.reply_to : undefined
+    const id = nextId()
+    const audioUrl = await generateTTS(text)
     // The audio also travels inside the reply: the WebSocket works on every network setup, while a separate HTTP download can be blocked on the iPhone (App Transport Security)
     const audioB64 = audioUrl ? readFileSync(join(OUTBOX_DIR, audioUrl.slice(FILES_PREFIX.length))).toString('base64') : undefined
     const sent = broadcast({ type: 'reply', id, text, audio_url: audioUrl, audio_b64: audioB64, reply_to: replyTo, files: files.length ? files : undefined })
@@ -506,12 +568,8 @@ const TOOL_HANDLERS: Readonly<Record<string, (args: ToolArgs) => Promise<ToolRes
   },
 
   async request_photo(args) {
-    requireClients()
-    const id = nextId()
-    pendingCaptures.set(id, Date.now())
     const reason = cleanText(args.reason, C.MAX_REASON_CHARS) || undefined
-    broadcast({ type: 'capture_request', id, reason })
-    logActivity({ direction: 'out', source: 'claude', text: `📸 Photo requested${reason ? `: ${reason}` : ''}` })
+    const id = askForPhoto(reason)
     return textResult(`Photo requested (request_id ${id}). It will arrive as a new channel message.`)
   },
 
@@ -621,8 +679,10 @@ function resolvePermission(rawId: unknown, rawVerdict: unknown): void {
 
 // When the Claude Code session ends, this process must end too – otherwise an orphaned
 // server blocks the port on the next start ("port in use").
-mcp.onclose = () => shutdown('MCP connection closed')
-process.stdin.on('end', () => shutdown('stdin closed'))
+if (BRAIN === 'mcp') mcp.onclose = () => shutdown('MCP connection closed')
+// In MCP mode stdin belongs to Claude Code: closing it means the session ended.
+// With the Hermes brain nothing writes to stdin, so EOF (e.g. under systemd) must not kill the bridge.
+if (BRAIN === 'mcp') process.stdin.on('end', () => shutdown('stdin closed'))
 process.on('SIGINT', () => shutdown('SIGINT'))
 process.on('SIGTERM', () => shutdown('SIGTERM'))
 
@@ -671,7 +731,11 @@ function deliver(msg: Inbound): void {
     ...(msg.inReplyTo ? { request_id: msg.inReplyTo } : {}),
   }
 
-  void mcp.notification({ method: 'notifications/claude/channel', params: { content, meta } })
+  if (BRAIN === 'mcp') {
+    void mcp.notification({ method: 'notifications/claude/channel', params: { content, meta } })
+  } else {
+    void respondWithBrain(msg, content)
+  }
   broadcast({ type: 'ack', id: msg.id })
   logActivity({ direction: 'in', source: msg.source, text: msg.text || content, hasImage: !!msg.image })
   if (msg.text) saveHistory('du', msg.text, msg.image ? ' 📷' : '')

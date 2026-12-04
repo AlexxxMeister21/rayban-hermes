@@ -13,19 +13,19 @@ enum WakeWord {
     }
 
     /// Word sequences (already normalized: lowercase, no accents)
+    /// Hermes build: the agent behind the glasses is Hermes, not Claude.
     static let phrases: [[String]] = [
-        ["hey", "claude"], ["hey", "cloud"], ["hey", "claud"], ["hey", "klaud"], ["hey", "clod"], ["hey", "klod"],
-        ["hey", "claudi"], ["hey", "klaudi"],
-        ["oye", "claude"], ["oye", "claud"], ["oye", "clod"], ["oye", "claudi"], ["ey", "claude"], ["ei", "claude"], ["hola", "claude"],
-        ["hi", "claude"], ["hallo", "claude"], ["hello", "claude"], ["ok", "claude"], ["okay", "claude"], ["he", "claude"], ["hei", "claude"],
-        ["claudi"], ["klaudi"], ["claudie"], ["klaudie"], ["clodi"], ["glaudi"],
+        ["hey", "hermes"], ["hey", "ermes"], ["hey", "hermis"], ["hey", "hermez"], ["hey", "hermes."],
+        ["oye", "hermes"], ["oye", "ermes"], ["ey", "hermes"], ["ei", "hermes"], ["hola", "hermes"],
+        ["hi", "hermes"], ["hello", "hermes"], ["ok", "hermes"], ["okay", "hermes"], ["he", "hermes"], ["hei", "hermes"],
+        ["hermes"], ["ermes"], ["hermis"], ["hermez"], ["jermes"], 
     ]
 
     /// Helps the speech recognizer spell these words correctly
-    static let contextualStrings = ["Hey Claude", "Oye Claude", "Claude", "Claudi"]
+    static let contextualStrings = ["Hey Hermes", "Oye Hermes", "Hermes"]
 
     /// Display text in the app
-    static let displayName = "“Hey Claude”, “Oye Claude” or “Claudi”"
+    static let displayName = "“Hey Hermes” or “Oye Hermes”"
 
     static func normalize(_ word: String) -> String {
         word.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US")).lowercased()
