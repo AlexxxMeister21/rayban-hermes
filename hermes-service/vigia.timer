@@ -1,0 +1,11 @@
+[Unit]
+Description=Cada minuto: revisar operaciones abiertas y avisar por las gafas
+
+[Timer]
+OnBootSec=90
+OnUnitActiveSec=60
+AccuracySec=10
+Unit=vigia.service
+
+[Install]
+WantedBy=timers.target

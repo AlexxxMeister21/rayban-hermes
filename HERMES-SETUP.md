@@ -75,6 +75,14 @@ Alex opera con las gafas puestas y dicta lo que hace; el agente escribe las fila
   estado, estadísticas. 6,5-8,5 s por dictado.
 - Toolsets de las gafas: `terminal,web,vision` (**sin `file`**: el agente no debe editar archivos).
 
+## Asistente en vivo (avisos que él no pide)
+
+`vigia.py` + `vigia.timer` (cada 60 s): lee `abiertas.json`, pide precio real y empuja un `reply` al
+puente, que la app lee en voz alta. Reglas en fracción del recorrido: 80 % → BE + parcial, 97 % → en TP,
+75 % del riesgo consumido → cerca del stop, POI a menos de 35 % de riesgo. Anti-repetición 25 min.
+Niveles: `registro_vivo.py nivel BTCUSD 53800 --tipo poi --nota "FVG 4h"`.
+Precios: Binance (BTC/ETH), gold-api (XAU/XAG), Yahoo (CL=F, ^DJI). Son spot, no el CFD del bróker.
+
 ## Medido en el VPS (04-dic-2026)
 
 | Caso | Tiempo |

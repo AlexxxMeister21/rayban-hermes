@@ -4,6 +4,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TRADING_DIR="${TRADING_DIR:-/root/trading}"
 BUN_BIN="${BUN_BIN:-$HOME/.bun/bin/bun}"
 HERMES_BIN="${HERMES_BIN:-/usr/local/lib/hermes-agent/venv/bin/hermes}"
 UNIT_NAME="hermes-glasses.service"
@@ -22,8 +23,13 @@ mkdir -p "$UNIT_DIR"
 sed "s#/root/proyectos/rayban-hermes#$REPO_DIR#g; s#/root/.bun/bin/bun#$BUN_BIN#g; s#/usr/local/lib/hermes-agent/venv/bin/hermes#$HERMES_BIN#g" \
   "$REPO_DIR/hermes-service/$UNIT_NAME" > "$UNIT_DIR/$UNIT_NAME"
 
+echo "== vigia (avisos en vivo)"
+sed "s#/root/trading#$TRADING_DIR#g" "$REPO_DIR/hermes-service/vigia.service" > "$UNIT_DIR/vigia.service"
+cp "$REPO_DIR/hermes-service/vigia.timer" "$UNIT_DIR/vigia.timer"
+
 systemctl --user daemon-reload
 systemctl --user enable "$UNIT_NAME" >/dev/null
+systemctl --user enable --now vigia.timer >/dev/null
 
 if [[ "${1:-}" == "--start" ]]; then
   systemctl --user restart "$UNIT_NAME"

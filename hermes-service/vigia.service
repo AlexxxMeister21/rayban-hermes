@@ -1,0 +1,10 @@
+[Unit]
+Description=Vigia de operaciones abiertas -> avisos hablados en las gafas
+After=hermes-glasses.service
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+Environment=TRADING_DIR=/root/trading
+Environment=GLASSES_BRIDGE=http://127.0.0.1:18790
+ExecStart=/usr/bin/python3 /root/trading/vigia.py --once
